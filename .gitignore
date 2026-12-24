@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build outputs
+dist/
+dist-ssr/
+*.local
+
+# Editor & OS files
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Copyrighted Cambridge source files & extracted local test content (NEVER commit to GitHub)
+raw/
+*.pdf
+*.zip
+*.mp3
+*.wav
+*.m4a
+public/content/ielts-*/
+src/data/books/ielts-*/
