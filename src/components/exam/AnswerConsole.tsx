@@ -40,26 +40,28 @@ export function AnswerConsole({
     }
   }
 
+  const answeredInView = slots.filter((s) => (answers[s.number] ?? '').trim().length > 0).length
+
   return (
     <div
-      className={`h-full overflow-y-auto p-4 sm:p-5 space-y-3 ${
-        darkMode ? 'bg-slate-900 text-slate-100' : 'bg-white text-slate-900'
+      className={`h-full flex flex-col overflow-hidden ${
+        darkMode ? 'bg-[#111827] text-[#F9FAFB]' : 'bg-white text-[#111827]'
       }`}
     >
-      <div className="flex items-center justify-between pb-2 border-b border-slate-200/80 dark:border-slate-800">
-        <div>
-          <h3 className="text-sm font-semibold">Answer Sheet</h3>
-          <p className="text-[11px] text-slate-500">
-            Answers are graded only after you submit the exam.
-          </p>
-        </div>
-        <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-          {slots.filter((s) => (answers[s.number] ?? '').trim().length > 0).length} / {slots.length}{' '}
-          answered
+      {/* Clinical Header Strip */}
+      <div
+        className={`shrink-0 px-4 py-2.5 border-b flex items-center justify-between ${
+          darkMode ? 'bg-[#1F2937] border-[#374151]' : 'bg-[#F1F3F5] border-[#D1D5DB]'
+        }`}
+      >
+        <span className="text-xs font-semibold uppercase tracking-wider">Answer Sheet</span>
+        <span className="text-xs font-mono-code text-[#4B5563] dark:text-[#D1D5DB]">
+          {answeredInView}/{slots.length} completed
         </span>
       </div>
 
-      <div className="space-y-2.5">
+      {/* Scrollable Answer Rows */}
+      <div className="flex-1 overflow-y-auto divide-y divide-[#E5E7EB] dark:divide-[#1F2937]">
         {slots.map((slot) => {
           const val = answers[slot.number] ?? ''
           const isFlagged = flagged.has(slot.number)
@@ -68,12 +70,18 @@ export function AnswerConsole({
           return (
             <div key={slot.number}>
               {slot.groupLabel && (
-                <div className="mt-4 mb-2 first:mt-1 flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-400">
+                <div
+                  className={`px-4 py-2 border-b flex items-center justify-between gap-2 ${
+                    darkMode
+                      ? 'bg-[#1F2937]/70 border-[#374151]'
+                      : 'bg-[#F9FAFB] border-[#E5E7EB]'
+                  }`}
+                >
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#111827] dark:text-[#F3F4F6]">
                     {slot.groupLabel}
                   </span>
                   {slot.wordLimit && (
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200/80">
+                    <span className="text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded-[2px] bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA]">
                       {slot.wordLimit}
                     </span>
                   )}
@@ -82,112 +90,112 @@ export function AnswerConsole({
 
               <div
                 id={`q-slot-${slot.number}`}
-                className={`rounded-xl border p-3 transition-all ${
+                className={`px-4 py-2.5 flex items-center justify-between gap-3 transition-colors ${
                   isFocused
-                    ? 'ring-2 ring-blue-500 border-blue-400'
+                    ? darkMode
+                      ? 'bg-[#1E3A8A]/30'
+                      : 'bg-[#EFF6FF]'
                     : isFlagged
-                      ? 'border-amber-300 bg-amber-50/40 dark:bg-amber-950/20'
-                      : darkMode
-                        ? 'border-slate-800 bg-slate-950/60'
-                        : 'border-slate-200/90 bg-slate-50/50 hover:border-slate-300'
+                      ? darkMode
+                        ? 'bg-[#78350F]/20'
+                        : 'bg-[#FFFBEB]'
+                      : ''
                 }`}
               >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                    <span
-                      className={`h-6 w-6 shrink-0 rounded-md text-xs font-bold flex items-center justify-center ${
-                        val.trim()
-                          ? 'bg-slate-900 text-white dark:bg-blue-600'
-                          : darkMode
-                            ? 'bg-slate-800 text-slate-300'
-                            : 'bg-white border border-slate-300 text-slate-700'
-                      }`}
-                    >
-                      {slot.number}
-                    </span>
-
-                    {slot.kind === 'text' && (
-                      <input
-                        ref={(el) => {
-                          inputRefs.current[slot.number] = el
-                        }}
-                        type="text"
-                        value={val}
-                        onChange={(e) => onAnswerChange(slot.number, e.target.value)}
-                        onKeyDown={(e) => handleKeyDown(e, slot.number)}
-                        placeholder="Type your answer..."
-                        autoComplete="off"
-                        spellCheck={false}
-                        className={`w-full text-sm px-3 py-1.5 rounded-lg border outline-none transition-colors ${
-                          darkMode
-                            ? 'bg-slate-900 border-slate-700 text-white placeholder:text-slate-500 focus:border-blue-500'
-                            : 'bg-white border-slate-300 text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-100'
-                        }`}
-                      />
-                    )}
-
-                    {slot.kind === 'choice' && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {(slot.options ?? ['A', 'B', 'C', 'D']).map((opt) => {
-                          const selected = val === opt
-                          return (
-                            <button
-                              key={opt}
-                              type="button"
-                              onClick={() => onAnswerChange(slot.number, selected ? '' : opt)}
-                              className={`min-w-8 h-8 px-2.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
-                                selected
-                                  ? 'bg-slate-900 text-white border-slate-900 dark:bg-blue-600 dark:border-blue-500 shadow-xs'
-                                  : darkMode
-                                    ? 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500'
-                                    : 'bg-white text-slate-700 border-slate-300 hover:border-slate-400 hover:bg-slate-50'
-                              }`}
-                            >
-                              {opt}
-                            </button>
-                          )
-                        })}
-                      </div>
-                    )}
-
-                    {(slot.kind === 'tfng' || slot.kind === 'ynng') && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {(slot.kind === 'tfng' ? TFNG_OPTIONS : YNNG_OPTIONS).map((opt) => {
-                          const selected = val === opt
-                          return (
-                            <button
-                              key={opt}
-                              type="button"
-                              onClick={() => onAnswerChange(slot.number, selected ? '' : opt)}
-                              className={`px-2.5 h-8 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer ${
-                                selected
-                                  ? 'bg-slate-900 text-white border-slate-900 dark:bg-blue-600 dark:border-blue-500 shadow-xs'
-                                  : darkMode
-                                    ? 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500'
-                                    : 'bg-white text-slate-700 border-slate-300 hover:border-slate-400 hover:bg-slate-50'
-                              }`}
-                            >
-                              {opt}
-                            </button>
-                          )
-                        })}
-                      </div>
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => onToggleFlag(slot.number)}
-                    title={isFlagged ? 'Remove review flag' : 'Flag for review'}
-                    className={`p-1.5 rounded-md transition-colors cursor-pointer shrink-0 ${
-                      isFlagged
-                        ? 'text-amber-600 bg-amber-100/80'
-                        : 'text-slate-400 hover:text-slate-600 hover:bg-slate-200/60'
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <span
+                    className={`h-6 w-7 shrink-0 rounded-[3px] font-mono-code text-xs font-semibold flex items-center justify-center border ${
+                      val.trim()
+                        ? 'bg-[#111827] text-white border-[#111827]'
+                        : darkMode
+                          ? 'bg-[#1F2937] text-[#D1D5DB] border-[#4B5563]'
+                          : 'bg-[#F9FAFB] text-[#374151] border-[#9CA3AF]'
                     }`}
                   >
-                    <Flag className="h-3.5 w-3.5" fill={isFlagged ? 'currentColor' : 'none'} />
-                  </button>
+                    {slot.number}
+                  </span>
+
+                  {slot.kind === 'text' && (
+                    <input
+                      ref={(el) => {
+                        inputRefs.current[slot.number] = el
+                      }}
+                      type="text"
+                      value={val}
+                      onChange={(e) => onAnswerChange(slot.number, e.target.value)}
+                      onKeyDown={(e) => handleKeyDown(e, slot.number)}
+                      placeholder="Type answer..."
+                      autoComplete="off"
+                      spellCheck={false}
+                      className={`w-full text-sm px-2.5 py-1.5 rounded-[4px] border outline-none transition-colors ${
+                        darkMode
+                          ? 'bg-[#1F2937] border-[#4B5563] text-white placeholder:text-[#6B7280] focus:border-white'
+                          : 'bg-white border-[#9CA3AF] text-[#111827] placeholder:text-[#9CA3AF] focus:border-[#111827] focus:ring-1 focus:ring-[#111827]'
+                      }`}
+                    />
+                  )}
+
+                  {slot.kind === 'choice' && (
+                    <div className="flex flex-wrap gap-1">
+                      {(slot.options ?? ['A', 'B', 'C', 'D']).map((opt) => {
+                        const selected = val === opt
+                        return (
+                          <button
+                            key={opt}
+                            type="button"
+                            onClick={() => onAnswerChange(slot.number, selected ? '' : opt)}
+                            className={`min-w-8 h-7 px-2 rounded-[3px] text-xs font-mono-code font-semibold border transition-colors cursor-pointer ${
+                              selected
+                                ? 'bg-[#111827] text-white border-[#111827]'
+                                : darkMode
+                                  ? 'bg-[#1F2937] text-[#D1D5DB] border-[#4B5563] hover:border-white'
+                                  : 'bg-white text-[#111827] border-[#9CA3AF] hover:bg-[#F3F4F6]'
+                            }`}
+                          >
+                            {opt}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+
+                  {(slot.kind === 'tfng' || slot.kind === 'ynng') && (
+                    <div className="flex flex-wrap gap-1">
+                      {(slot.kind === 'tfng' ? TFNG_OPTIONS : YNNG_OPTIONS).map((opt) => {
+                        const selected = val === opt
+                        return (
+                          <button
+                            key={opt}
+                            type="button"
+                            onClick={() => onAnswerChange(slot.number, selected ? '' : opt)}
+                            className={`px-2.5 h-7 rounded-[3px] text-[11px] font-semibold border transition-colors cursor-pointer ${
+                              selected
+                                ? 'bg-[#111827] text-white border-[#111827]'
+                                : darkMode
+                                  ? 'bg-[#1F2937] text-[#D1D5DB] border-[#4B5563] hover:border-white'
+                                  : 'bg-white text-[#111827] border-[#9CA3AF] hover:bg-[#F3F4F6]'
+                            }`}
+                          >
+                            {opt}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => onToggleFlag(slot.number)}
+                  title={isFlagged ? 'Remove review flag' : 'Flag for review'}
+                  className={`p-1.5 rounded-[3px] transition-colors cursor-pointer shrink-0 ${
+                    isFlagged
+                      ? 'text-[#B45309] bg-[#FEF3C7]'
+                      : 'text-[#9CA3AF] hover:text-[#4B5563] hover:bg-[#F3F4F6]'
+                  }`}
+                >
+                  <Flag className="h-3.5 w-3.5" fill={isFlagged ? 'currentColor' : 'none'} />
+                </button>
               </div>
             </div>
           )

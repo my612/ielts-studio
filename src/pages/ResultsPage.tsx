@@ -1,20 +1,57 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import {
-  ArrowLeft,
-  Check,
-  CheckCircle2,
-  ClipboardCopy,
-  Clock,
-  FileImage,
-  RotateCcw,
-  Target,
-  XCircle,
-} from 'lucide-react'
+import { ArrowLeft, Check, ClipboardCopy, FileImage, RotateCcw } from 'lucide-react'
 import { AppShell } from '../components/layout/AppShell'
 import { getTestById } from '../data/registry'
 import { getAttemptById } from '../store/attempts'
 import { formatDuration } from '../utils/grading'
+
+/** Semi-circular Band 0.0 -> 9.0 arc gauge (Eduva-inspired restrained monochrome + crimson) */
+function BandArcGauge({ band }: { band: number }) {
+  const clamped = Math.max(0, Math.min(9, band))
+  const ratio = clamped / 9
+  const radius = 56
+  const circumference = Math.PI * radius
+  const dashOffset = circumference * (1 - ratio)
+
+  return (
+    <div className="flex flex-col items-center">
+      <svg width="144" height="84" viewBox="0 0 144 84" className="overflow-visible">
+        <path
+          d="M 16 72 A 56 56 0 0 1 128 72"
+          fill="none"
+          stroke="#E5E7EB"
+          strokeWidth="10"
+          strokeLinecap="round"
+        />
+        <path
+          d="M 16 72 A 56 56 0 0 1 128 72"
+          fill="none"
+          stroke="#C8102E"
+          strokeWidth="10"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={dashOffset}
+        />
+        <text
+          x="72"
+          y="64"
+          textAnchor="middle"
+          className="fill-[#111827] font-mono-code text-[28px] font-bold"
+        >
+          {band.toFixed(1)}
+        </text>
+      </svg>
+      <div className="flex items-center justify-between w-32 text-[10px] font-mono-code text-[#6B7280] -mt-1">
+        <span>0.0</span>
+        <span className="uppercase tracking-wider font-sans font-semibold text-[#374151]">
+          Band Score
+        </span>
+        <span>9.0</span>
+      </div>
+    </div>
+  )
+}
 
 export function ResultsPage() {
   const { attemptId } = useParams<{ attemptId: string }>()
@@ -28,16 +65,16 @@ export function ResultsPage() {
   if (!attempt) {
     return (
       <AppShell>
-        <div className="max-w-md mx-auto bg-white rounded-2xl border border-slate-200 p-8 text-center">
-          <h1 className="text-lg font-bold">Attempt not found</h1>
-          <p className="text-sm text-slate-500 mt-1">
-            This exam result could not be found in your local history.
+        <div className="max-w-md mx-auto bg-white border border-[#E2E8F0] rounded-md p-8 text-center">
+          <h1 className="text-base font-bold">Attempt not found</h1>
+          <p className="text-sm text-[#4B5563] mt-1">
+            This exam result could not be located in your local history.
           </p>
           <Link
             to="/"
-            className="inline-flex items-center gap-2 mt-5 px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-semibold"
+            className="inline-flex items-center gap-1.5 mt-5 px-4 py-2 rounded-[4px] bg-[#111827] text-white text-xs font-semibold"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-3.5 w-3.5" />
             Back to Library
           </Link>
         </div>
@@ -53,10 +90,14 @@ export function ResultsPage() {
     return true
   })
 
+  const accuracyPct = result.totalQuestions
+    ? Math.round(((result.rawScore ?? 0) / result.totalQuestions) * 100)
+    : 0
+
   const copyWritingEvalPrompt = () => {
     if (!result.essays) return
     const prompt = [
-      `Please evaluate my IELTS Academic Writing responses from ${attempt.bookTitle} (${attempt.testTitle}) strictly using the official IELTS Band 1-9 descriptors (Task Achievement/Response, Coherence & Cohesion, Lexical Resource, Grammatical Range & Accuracy). Give an estimated Band Score for each task, overall Writing Band, specific grammar/vocabulary corrections, and Band 8+ upgrades.`,
+      `Please evaluate my IELTS Academic Writing responses from ${attempt.bookTitle} (${attempt.testTitle}) strictly using the official IELTS Band 1-9 descriptors (Task Achievement/Response, Coherence & Cohesion, Lexical Resource, Grammatical Range & Accuracy). Give an estimated Band Score for each task, overall Writing Band, specific corrections, and Band 8+ upgrades.`,
       '',
       `--- TASK 1 (${result.essays.task1Words} words) ---`,
       result.essays.task1 || '(Not attempted)',
@@ -72,112 +113,107 @@ export function ResultsPage() {
   return (
     <AppShell>
       <div className="space-y-6">
-        {/* Top bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        {/* Header */}
+        <div className="flex flex-wrap items-end justify-between gap-4 pb-5 border-b border-[#E2E8F0]">
           <div>
             <Link
               to="/"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900 mb-1"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#4B5563] hover:text-[#111827] mb-1.5"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              Back to Exam Library
+              Exam Library
             </Link>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#111827]">
               {attempt.bookTitle} · {attempt.testTitle}{' '}
-              <span className="capitalize text-blue-700">({attempt.module})</span>
+              <span className="capitalize text-[#C8102E]">({attempt.module})</span>
             </h1>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Submitted {new Date(result.submittedAt).toLocaleString()} · Time spent{' '}
+            <p className="text-xs font-mono-code text-[#6B7280] mt-1">
+              Submitted {new Date(result.submittedAt).toLocaleString()} · Elapsed{' '}
               {formatDuration(result.durationSeconds)}
             </p>
           </div>
 
           <Link
             to={`/exam/${attempt.testId}/${attempt.module}`}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-800 shadow-2xs"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[4px] border border-[#D1D5DB] bg-white hover:bg-[#F3F4F6] text-xs font-semibold text-[#111827]"
           >
-            <RotateCcw className="h-4 w-4" />
+            <RotateCcw className="h-3.5 w-3.5" />
             Retake Module
           </Link>
         </div>
 
-        {/* OBJECTIVE RESULTS (LISTENING / READING) */}
+        {/* OBJECTIVE RESULTS */}
         {isObjective && (
           <>
-            {/* Score Summary Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="rounded-2xl bg-slate-900 text-white p-6 shadow-sm flex flex-col justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-blue-300">
-                  Official Band Score
-                </span>
-                <div className="text-5xl font-bold tracking-tight mt-2">
-                  {(result.bandScore ?? 0).toFixed(1)}
-                </div>
-                <span className="text-xs text-slate-400 mt-2">
-                  Converted using standard IELTS {attempt.module} scale
-                </span>
+            {/* Top Summary Band + KPI Strip */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              <div className="lg:col-span-4 bg-white border border-[#E2E8F0] rounded-md p-5 flex items-center justify-center">
+                <BandArcGauge band={result.bandScore ?? 0} />
               </div>
 
-              <div className="rounded-2xl bg-white border border-slate-200 p-6 shadow-xs flex flex-col justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                  <Target className="h-3.5 w-3.5 text-emerald-600" />
-                  Raw Score
-                </span>
-                <div className="text-4xl font-bold text-slate-900 mt-2">
-                  {result.rawScore}
-                  <span className="text-xl text-slate-400 font-medium">
-                    {' '}
-                    / {result.totalQuestions}
+              <div className="lg:col-span-8 bg-white border border-[#E2E8F0] rounded-md grid grid-cols-3 divide-x divide-[#E2E8F0]">
+                <div className="p-5 flex flex-col justify-between">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
+                    Raw Score
+                  </span>
+                  <div className="text-3xl font-mono-code font-bold text-[#111827] mt-2">
+                    {result.rawScore}
+                    <span className="text-base font-normal text-[#9CA3AF]">
+                      /{result.totalQuestions}
+                    </span>
+                  </div>
+                  <span className="text-xs text-[#6B7280] mt-2">
+                    {(result.totalQuestions ?? 0) - (result.rawScore ?? 0)} missed
                   </span>
                 </div>
-                <span className="text-xs text-slate-500 mt-2">
-                  {result.totalQuestions
-                    ? Math.round(((result.rawScore ?? 0) / result.totalQuestions) * 100)
-                    : 0}
-                  % accuracy
-                </span>
-              </div>
 
-              <div className="rounded-2xl bg-white border border-slate-200 p-6 shadow-xs flex flex-col justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                  <Clock className="h-3.5 w-3.5 text-blue-600" />
-                  Completion Time
-                </span>
-                <div className="text-4xl font-bold font-mono-code text-slate-900 mt-2">
-                  {formatDuration(result.durationSeconds)}
+                <div className="p-5 flex flex-col justify-between">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
+                    Accuracy
+                  </span>
+                  <div className="text-3xl font-mono-code font-bold text-[#111827] mt-2">
+                    {accuracyPct}%
+                  </div>
+                  <span className="text-xs text-[#6B7280] mt-2">
+                    Official {attempt.module} scale
+                  </span>
                 </div>
-                <span className="text-xs text-slate-500 mt-2">
-                  {(result.totalQuestions ?? 0) - (result.rawScore ?? 0)} incorrect or unanswered
-                </span>
+
+                <div className="p-5 flex flex-col justify-between">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
+                    Time Taken
+                  </span>
+                  <div className="text-3xl font-mono-code font-bold text-[#111827] mt-2">
+                    {formatDuration(result.durationSeconds)}
+                  </div>
+                  <span className="text-xs text-[#6B7280] mt-2">Post-exam graded</span>
+                </div>
               </div>
             </div>
 
             {/* Category Breakdown */}
             {result.categoryBreakdown && result.categoryBreakdown.length > 0 && (
-              <div className="rounded-2xl bg-white border border-slate-200 p-6 shadow-xs">
-                <h2 className="text-base font-semibold text-slate-900 mb-4">
-                  Performance by Question Type
+              <div className="bg-white border border-[#E2E8F0] rounded-md p-5">
+                <h2 className="text-sm font-bold uppercase tracking-wider text-[#374151] mb-4">
+                  Accuracy by Question Type
                 </h2>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-4">
                   {result.categoryBreakdown.map((cat) => (
-                    <div
-                      key={cat.category}
-                      className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5"
-                    >
-                      <div className="flex items-center justify-between text-xs font-semibold">
-                        <span className="text-slate-800">{cat.category}</span>
-                        <span className="font-mono-code text-slate-600">
+                    <div key={cat.category}>
+                      <div className="flex items-center justify-between text-xs mb-1.5">
+                        <span className="font-medium text-[#111827]">{cat.category}</span>
+                        <span className="font-mono-code text-[#4B5563]">
                           {cat.correct}/{cat.total} ({cat.accuracy}%)
                         </span>
                       </div>
-                      <div className="mt-2 h-2 w-full rounded-full bg-slate-200 overflow-hidden">
+                      <div className="h-1.5 w-full bg-[#E5E7EB] rounded-xs overflow-hidden">
                         <div
-                          className={`h-full rounded-full ${
-                            cat.accuracy >= 80
-                              ? 'bg-emerald-500'
-                              : cat.accuracy >= 50
-                                ? 'bg-amber-500'
-                                : 'bg-red-500'
+                          className={`h-full ${
+                            cat.accuracy >= 75
+                              ? 'bg-[#111827]'
+                              : cat.accuracy >= 45
+                                ? 'bg-[#6B7280]'
+                                : 'bg-[#C8102E]'
                           }`}
                           style={{ width: `${cat.accuracy}%` }}
                         />
@@ -188,50 +224,50 @@ export function ResultsPage() {
               </div>
             )}
 
-            {/* Answer-by-Answer Review */}
-            <div className="rounded-2xl bg-white border border-slate-200 shadow-xs overflow-hidden">
-              <div className="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-base font-semibold text-slate-900">
-                  Question-by-Question Review
-                </h2>
+            {/* Answer-by-Answer Audit Table */}
+            <div className="bg-white border border-[#E2E8F0] rounded-md overflow-hidden">
+              <div className="px-5 py-3.5 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-sm font-bold text-[#111827]">Question-by-Question Review</h2>
 
                 <div className="flex items-center gap-2">
-                  {(['all', 'wrong', 'correct'] as const).map((f) => (
-                    <button
-                      key={f}
-                      type="button"
-                      onClick={() => setFilter(f)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize cursor-pointer transition-colors ${
-                        filter === f
-                          ? 'bg-slate-900 text-white'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                      }`}
-                    >
-                      {f === 'all' ? 'All' : f === 'wrong' ? 'Mistakes Only' : 'Correct'}
-                    </button>
-                  ))}
+                  <div className="flex items-center border border-[#D1D5DB] rounded-[4px] overflow-hidden">
+                    {(['all', 'wrong', 'correct'] as const).map((f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        onClick={() => setFilter(f)}
+                        className={`px-3 py-1 text-xs font-semibold cursor-pointer border-r last:border-r-0 border-[#D1D5DB] ${
+                          filter === f
+                            ? 'bg-[#111827] text-white'
+                            : 'bg-white text-[#374151] hover:bg-[#F3F4F6]'
+                        }`}
+                      >
+                        {f === 'all' ? 'All' : f === 'wrong' ? 'Mistakes' : 'Correct'}
+                      </button>
+                    ))}
+                  </div>
 
                   {test?.answerKeyPages && test.answerKeyPages.length > 0 && (
                     <button
                       type="button"
                       onClick={() => setShowKeyScan((v) => !v)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[4px] text-xs font-semibold border border-[#D1D5DB] bg-white text-[#111827] hover:bg-[#F3F4F6] cursor-pointer"
                     >
                       <FileImage className="h-3.5 w-3.5" />
-                      {showKeyScan ? 'Hide Book Key Scan' : 'View Book Key Scan'}
+                      {showKeyScan ? 'Hide Book Key' : 'Book Key Scan'}
                     </button>
                   )}
                 </div>
               </div>
 
               {showKeyScan && test?.answerKeyPages && (
-                <div className="p-6 bg-slate-50 border-b border-slate-200 grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="p-5 bg-[#F3F4F6] border-b border-[#E2E8F0] grid grid-cols-1 md:grid-cols-2 gap-4">
                   {test.answerKeyPages.map((src) => (
                     <img
                       key={src}
                       src={src}
                       alt="Official Cambridge Answer Key"
-                      className="w-full rounded-xl border border-slate-200 shadow-xs"
+                      className="w-full border border-[#D1D5DB] bg-white"
                     />
                   ))}
                 </div>
@@ -239,42 +275,38 @@ export function ResultsPage() {
 
               <div className="overflow-x-auto">
                 <table className="w-full text-sm text-left">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+                  <thead className="bg-[#F9FAFB] border-b border-[#E2E8F0] text-[11px] uppercase tracking-wider text-[#6B7280]">
                     <tr>
-                      <th className="px-5 py-3 font-semibold w-16">Q#</th>
-                      <th className="px-5 py-3 font-semibold">Question Type</th>
-                      <th className="px-5 py-3 font-semibold">Your Answer</th>
-                      <th className="px-5 py-3 font-semibold">Official Answer</th>
-                      <th className="px-5 py-3 font-semibold text-right">Result</th>
+                      <th className="px-5 py-2.5 font-semibold w-16">Q#</th>
+                      <th className="px-5 py-2.5 font-semibold">Category</th>
+                      <th className="px-5 py-2.5 font-semibold">Your Answer</th>
+                      <th className="px-5 py-2.5 font-semibold">Official Answer</th>
+                      <th className="px-5 py-2.5 font-semibold text-right">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-[#E5E7EB]">
                     {filteredItems.map((item) => (
                       <tr
                         key={item.questionNumber}
-                        className={item.isCorrect ? 'bg-white' : 'bg-red-50/40'}
+                        className={item.isCorrect ? 'bg-white' : 'bg-[#FEF2F2]/50'}
                       >
-                        <td className="px-5 py-3 font-mono-code font-semibold text-slate-700">
+                        <td className="px-5 py-2.5 font-mono-code font-semibold text-[#374151]">
                           {item.questionNumber}
                         </td>
-                        <td className="px-5 py-3 text-xs text-slate-500">{item.category}</td>
-                        <td className="px-5 py-3 font-medium text-slate-900">
-                          {item.userAnswer || (
-                            <span className="text-slate-400 italic">No answer</span>
-                          )}
+                        <td className="px-5 py-2.5 text-xs text-[#6B7280]">{item.category}</td>
+                        <td className="px-5 py-2.5 font-medium text-[#111827]">
+                          {item.userAnswer || <span className="text-[#9CA3AF]">—</span>}
                         </td>
-                        <td className="px-5 py-3 font-semibold text-emerald-700">
+                        <td className="px-5 py-2.5 font-semibold text-[#111827]">
                           {item.displayAnswer}
                         </td>
-                        <td className="px-5 py-3 text-right">
+                        <td className="px-5 py-2.5 text-right">
                           {item.isCorrect ? (
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
-                              <CheckCircle2 className="h-3.5 w-3.5" />
+                            <span className="inline-block text-[11px] font-semibold text-[#15803D] bg-[#F0FDF4] border border-[#BBF7D0] px-2 py-0.5 rounded-[3px]">
                               Correct
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-red-700 bg-red-50 border border-red-200 px-2.5 py-0.5 rounded-full">
-                              <XCircle className="h-3.5 w-3.5" />
+                            <span className="inline-block text-[11px] font-semibold text-[#B91C1C] bg-[#FEF2F2] border border-[#FECACA] px-2 py-0.5 rounded-[3px]">
                               Incorrect
                             </span>
                           )}
@@ -290,47 +322,46 @@ export function ResultsPage() {
 
         {/* WRITING RESULTS */}
         {attempt.module === 'writing' && result.essays && (
-          <div className="space-y-6">
-            <div className="rounded-2xl bg-slate-900 text-white p-6 flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-5">
+            <div className="bg-white border border-[#E2E8F0] rounded-md p-5 flex flex-wrap items-center justify-between gap-4">
               <div>
-                <h2 className="text-lg font-bold">Writing Submission Saved</h2>
-                <p className="text-sm text-slate-300 mt-1">
+                <h2 className="text-base font-bold text-[#111827]">Writing Responses Recorded</h2>
+                <p className="text-xs font-mono-code text-[#6B7280] mt-1">
                   Task 1: {result.essays.task1Words} words · Task 2: {result.essays.task2Words}{' '}
-                  words. Copy the AI Examiner prompt to get a Band 1–9 evaluation across all four
-                  IELTS criteria.
+                  words
                 </p>
               </div>
               <button
                 type="button"
                 onClick={copyWritingEvalPrompt}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[4px] bg-[#111827] hover:bg-[#C8102E] text-white text-xs font-semibold cursor-pointer transition-colors"
               >
-                {copiedPrompt ? <Check className="h-4 w-4" /> : <ClipboardCopy className="h-4 w-4" />}
-                <span>{copiedPrompt ? 'Copied AI Grading Prompt!' : 'Copy AI Examiner Prompt'}</span>
+                {copiedPrompt ? <Check className="h-3.5 w-3.5" /> : <ClipboardCopy className="h-3.5 w-3.5" />}
+                <span>{copiedPrompt ? 'Copied Grading Prompt' : 'Copy AI Examiner Prompt'}</span>
               </button>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="rounded-2xl bg-white border border-slate-200 p-6">
-                <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                  <h3 className="font-semibold text-slate-900">Task 1 Response</h3>
-                  <span className="text-xs font-mono-code text-slate-500">
-                    {result.essays.task1Words} words (min 150)
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <div className="bg-white border border-[#E2E8F0] rounded-md p-5">
+                <div className="flex items-center justify-between pb-3 border-b border-[#E5E7EB]">
+                  <h3 className="text-sm font-bold">Task 1</h3>
+                  <span className="text-xs font-mono-code text-[#6B7280]">
+                    {result.essays.task1Words} / 150+ words
                   </span>
                 </div>
-                <p className="mt-4 font-passage text-[16px] leading-7 whitespace-pre-wrap text-slate-800">
+                <p className="mt-4 font-passage text-[16px] leading-7 whitespace-pre-wrap text-[#111827]">
                   {result.essays.task1 || 'No response submitted.'}
                 </p>
               </div>
 
-              <div className="rounded-2xl bg-white border border-slate-200 p-6">
-                <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                  <h3 className="font-semibold text-slate-900">Task 2 Response</h3>
-                  <span className="text-xs font-mono-code text-slate-500">
-                    {result.essays.task2Words} words (min 250)
+              <div className="bg-white border border-[#E2E8F0] rounded-md p-5">
+                <div className="flex items-center justify-between pb-3 border-b border-[#E5E7EB]">
+                  <h3 className="text-sm font-bold">Task 2</h3>
+                  <span className="text-xs font-mono-code text-[#6B7280]">
+                    {result.essays.task2Words} / 250+ words
                   </span>
                 </div>
-                <p className="mt-4 font-passage text-[16px] leading-7 whitespace-pre-wrap text-slate-800">
+                <p className="mt-4 font-passage text-[16px] leading-7 whitespace-pre-wrap text-[#111827]">
                   {result.essays.task2 || 'No response submitted.'}
                 </p>
               </div>
@@ -340,33 +371,30 @@ export function ResultsPage() {
 
         {/* SPEAKING RESULTS */}
         {attempt.module === 'speaking' && (
-          <div className="rounded-2xl bg-white border border-slate-200 p-6 space-y-4">
-            <h2 className="text-lg font-bold text-slate-900">Speaking Session Logged</h2>
-            <p className="text-sm text-slate-600">
-              Review your performance against the 4 official IELTS Speaking assessment criteria:
-            </p>
+          <div className="bg-white border border-[#E2E8F0] rounded-md p-6 space-y-4">
+            <h2 className="text-base font-bold text-[#111827]">Speaking Assessment Criteria</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {[
                 {
                   title: 'Fluency & Coherence',
-                  desc: 'Spoke smoothly without long hesitations; developed answers logically with clear linkers.',
+                  desc: 'Spoke smoothly without unnatural hesitation; structured ideas logically.',
                 },
                 {
                   title: 'Lexical Resource',
-                  desc: 'Used precise, topic-specific vocabulary and idiomatic expressions naturally.',
+                  desc: 'Used precise topic-specific vocabulary and natural collocations.',
                 },
                 {
                   title: 'Grammatical Range & Accuracy',
-                  desc: 'Mixed simple and complex structures accurately across past, present, and hypothetical tenses.',
+                  desc: 'Controlled complex clauses and tenses with minimal error frequency.',
                 },
                 {
                   title: 'Pronunciation',
-                  desc: 'Clear word stress, natural intonation, and effortless intelligibility throughout.',
+                  desc: 'Clear articulation, natural stress patterns, and effortless intelligibility.',
                 },
               ].map((c) => (
-                <div key={c.title} className="rounded-xl bg-slate-50 border border-slate-200 p-4">
-                  <h3 className="text-sm font-semibold text-slate-900">{c.title}</h3>
-                  <p className="text-xs text-slate-600 mt-1">{c.desc}</p>
+                <div key={c.title} className="rounded-[4px] bg-[#F8FAFC] border border-[#E2E8F0] p-4">
+                  <h3 className="text-sm font-semibold text-[#111827]">{c.title}</h3>
+                  <p className="text-xs text-[#4B5563] mt-1">{c.desc}</p>
                 </div>
               ))}
             </div>

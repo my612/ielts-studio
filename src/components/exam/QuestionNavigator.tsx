@@ -1,3 +1,5 @@
+import { ArrowLeft, ArrowRight } from 'lucide-react'
+
 interface PartTab {
   index: number
   label: string
@@ -29,15 +31,15 @@ export function QuestionNavigator({
 
   return (
     <footer
-      className={`shrink-0 border-t px-4 py-2.5 flex flex-col gap-2 select-none ${
+      className={`shrink-0 border-t px-4 py-2 flex flex-wrap items-center justify-between gap-3 select-none ${
         darkMode
-          ? 'bg-slate-900 border-slate-800 text-slate-200'
-          : 'bg-white border-slate-200 text-slate-800'
+          ? 'bg-[#111827] border-[#374151] text-[#E5E7EB]'
+          : 'bg-[#F8F9FA] border-[#D1D5DB] text-[#111827]'
       }`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {/* Part / Passage switcher */}
-        <div className="flex items-center gap-1.5">
+      {/* Left: Part tabs + boxed question numbers (official CD-IELTS layout) */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex items-center border border-[#D1D5DB] dark:border-[#374151] rounded-[4px] overflow-hidden">
           {parts.map((part) => {
             const isActive = part.index === activePartIndex
             let answeredInPart = 0
@@ -50,22 +52,18 @@ export function QuestionNavigator({
                 key={part.index}
                 type="button"
                 onClick={() => onSelectPart(part.index)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-2 ${
+                className={`px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 border-r last:border-r-0 border-[#D1D5DB] dark:border-[#374151] ${
                   isActive
-                    ? 'bg-slate-900 text-white dark:bg-blue-600 shadow-xs'
+                    ? 'bg-[#111827] text-white'
                     : darkMode
-                      ? 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      ? 'bg-[#1F2937] text-[#D1D5DB] hover:bg-[#374151]'
+                      : 'bg-white text-[#374151] hover:bg-[#F3F4F6]'
                 }`}
               >
                 <span>{part.label}</span>
                 <span
-                  className={`text-[10px] font-mono-code px-1.5 py-0.5 rounded ${
-                    isActive
-                      ? 'bg-white/20 text-white'
-                      : darkMode
-                        ? 'bg-slate-900 text-slate-400'
-                        : 'bg-white text-slate-500'
+                  className={`text-[10px] font-mono-code ${
+                    isActive ? 'text-[#D1D5DB]' : 'text-[#6B7280]'
                   }`}
                 >
                   {answeredInPart}/{totalInPart}
@@ -75,7 +73,7 @@ export function QuestionNavigator({
           })}
         </div>
 
-        {/* Question number pills for active part */}
+        {/* Question number squares */}
         <div className="flex items-center gap-1 flex-wrap">
           {Array.from(
             { length: activeRange[1] - activeRange[0] + 1 },
@@ -88,20 +86,46 @@ export function QuestionNavigator({
                 key={qNum}
                 type="button"
                 onClick={() => onJumpToQuestion(qNum)}
-                className={`h-7 min-w-7 px-1.5 rounded-md text-[11px] font-semibold transition-all cursor-pointer border ${
+                className={`h-7 min-w-7 px-1.5 rounded-[3px] text-[11px] font-mono-code font-semibold transition-colors cursor-pointer border relative ${
                   isAnswered
-                    ? 'bg-slate-900 text-white border-slate-900 dark:bg-blue-600 dark:border-blue-500'
+                    ? 'bg-[#111827] text-white border-[#111827]'
                     : darkMode
-                      ? 'bg-slate-800 text-slate-300 border-slate-700 hover:border-slate-500'
-                      : 'bg-white text-slate-700 border-slate-300 hover:border-slate-400'
-                } ${isFlagged ? 'ring-2 ring-amber-400 ring-offset-1' : ''}`}
-                title={`Question ${qNum}${isFlagged ? ' (Flagged)' : ''}`}
+                      ? 'bg-[#1F2937] text-[#D1D5DB] border-[#4B5563] hover:border-[#9CA3AF]'
+                      : 'bg-white text-[#111827] border-[#9CA3AF] hover:border-[#111827]'
+                } ${isFlagged ? 'ring-2 ring-[#D97706] ring-offset-1' : ''}`}
+                title={`Question ${qNum}${isFlagged ? ' (Flagged for review)' : ''}`}
               >
                 {qNum}
               </button>
             )
           })}
         </div>
+      </div>
+
+      {/* Right: Official square Prev / Next part arrows */}
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          disabled={activePartIndex === 0}
+          onClick={() => onSelectPart(Math.max(0, activePartIndex - 1))}
+          className={`h-8 w-8 rounded-[4px] border flex items-center justify-center transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
+            darkMode
+              ? 'border-[#4B5563] bg-[#1F2937] text-white hover:bg-[#374151]'
+              : 'border-[#9CA3AF] bg-white text-[#111827] hover:bg-[#E5E7EB]'
+          }`}
+          title="Previous part"
+        >
+          <ArrowLeft className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          disabled={activePartIndex === parts.length - 1}
+          onClick={() => onSelectPart(Math.min(parts.length - 1, activePartIndex + 1))}
+          className="h-8 w-8 rounded-[4px] bg-[#111827] hover:bg-[#C8102E] text-white flex items-center justify-center transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+          title="Next part"
+        >
+          <ArrowRight className="h-4 w-4" />
+        </button>
       </div>
     </footer>
   )
