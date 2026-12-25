@@ -6,8 +6,8 @@ import { ExamTopBar } from '../components/exam/ExamTopBar'
 import { PageViewer } from '../components/exam/PageViewer'
 import { QuestionNavigator } from '../components/exam/QuestionNavigator'
 import { SubmitModal } from '../components/exam/SubmitModal'
-import { getTestById } from '../data/registry'
 import { saveAttempt } from '../store/attempts'
+import { useBooks } from '../store/booksContext'
 import type { ExamAttempt } from '../types/ielts'
 import { gradeObjectiveSection } from '../utils/grading'
 
@@ -18,6 +18,7 @@ interface ObjectiveExamPageProps {
 export function ObjectiveExamPage({ module }: ObjectiveExamPageProps) {
   const { testId } = useParams<{ testId: string }>()
   const navigate = useNavigate()
+  const { getTestById, syncAttemptsToDrive } = useBooks()
   const test = testId ? getTestById(testId) : undefined
 
   const totalDurationSeconds = useMemo(() => {
@@ -130,7 +131,8 @@ export function ObjectiveExamPage({ module }: ObjectiveExamPageProps) {
         categoryBreakdown: graded.categoryBreakdown,
       },
     }
-    saveAttempt(attempt)
+    const updated = saveAttempt(attempt)
+    syncAttemptsToDrive(updated)
     navigate(`/results/${attempt.id}`)
   }
 

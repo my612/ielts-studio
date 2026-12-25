@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Headphones, Lock, Pause, Play, RotateCcw, Unlock, Volume2 } from 'lucide-react'
+import { useResolvedMedia } from '../../hooks/useResolvedMedia'
 import { formatDuration } from '../../utils/grading'
 
 interface AudioPlaylistPlayerProps {
@@ -34,7 +35,8 @@ export function AudioPlaylistPlayer({
     }
   }, [playbackRate, trackIndex])
 
-  const currentSrc = tracks[trackIndex]
+  const rawSrc = tracks[trackIndex]
+  const { url: currentSrc, loading: loadingAudio } = useResolvedMedia(rawSrc)
 
   const togglePlay = () => {
     const el = audioRef.current
@@ -133,7 +135,12 @@ export function AudioPlaylistPlayer({
                 · Track {trackIndex + 1} of {tracks.length}
               </span>
             )}
-            {isPlaying && (
+            {loadingAudio && (
+              <span className="text-[10px] font-mono-code text-[#6B7280] ml-1">
+                Loading audio...
+              </span>
+            )}
+            {!loadingAudio && isPlaying && (
               <span className="text-[10px] font-semibold uppercase tracking-wider text-[#C8102E] ml-1">
                 Audio Playing
               </span>

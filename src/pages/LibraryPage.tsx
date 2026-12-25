@@ -2,8 +2,8 @@ import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, BookOpen, Headphones, Mic, PenTool } from 'lucide-react'
 import { AppShell } from '../components/layout/AppShell'
-import { ALL_BOOKS } from '../data/registry'
 import { loadAttempts } from '../store/attempts'
+import { useBooks } from '../store/booksContext'
 import type { ExamAttempt, ExamModule } from '../types/ielts'
 
 const MODULES: Array<{
@@ -19,6 +19,7 @@ const MODULES: Array<{
 ]
 
 export function LibraryPage() {
+  const { books } = useBooks()
   const attempts = useMemo(() => loadAttempts(), [])
 
   const latestByTestModule = useMemo(() => {
@@ -91,7 +92,7 @@ export function LibraryPage() {
 
       {/* Book Sections */}
       <div className="mt-7 space-y-8">
-        {ALL_BOOKS.map((book) => (
+        {books.map((book) => (
           <section key={book.id} className="space-y-3">
             <div className="flex items-baseline justify-between gap-3">
               <div className="flex items-center gap-2.5">

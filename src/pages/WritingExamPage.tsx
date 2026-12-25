@@ -4,14 +4,15 @@ import { CheckCircle2, FileEdit } from 'lucide-react'
 import { ExamTopBar } from '../components/exam/ExamTopBar'
 import { PageViewer } from '../components/exam/PageViewer'
 import { SubmitModal } from '../components/exam/SubmitModal'
-import { getTestById } from '../data/registry'
 import { saveAttempt } from '../store/attempts'
+import { useBooks } from '../store/booksContext'
 import type { ExamAttempt } from '../types/ielts'
 import { countWords } from '../utils/grading'
 
 export function WritingExamPage() {
   const { testId } = useParams<{ testId: string }>()
   const navigate = useNavigate()
+  const { getTestById, syncAttemptsToDrive } = useBooks()
   const test = testId ? getTestById(testId) : undefined
 
   const totalDurationSeconds = (test?.writing.durationMinutes ?? 60) * 60
@@ -90,7 +91,8 @@ export function WritingExamPage() {
         },
       },
     }
-    saveAttempt(attempt)
+    const updated = saveAttempt(attempt)
+    syncAttemptsToDrive(updated)
     localStorage.removeItem(draftKey)
     navigate(`/results/${attempt.id}`)
   }

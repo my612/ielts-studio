@@ -2,9 +2,22 @@ import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, Check, ClipboardCopy, FileImage, RotateCcw } from 'lucide-react'
 import { AppShell } from '../components/layout/AppShell'
-import { getTestById } from '../data/registry'
+import { useResolvedMedia } from '../hooks/useResolvedMedia'
 import { getAttemptById } from '../store/attempts'
+import { useBooks } from '../store/booksContext'
 import { formatDuration } from '../utils/grading'
+
+function KeyScanImage({ src }: { src: string }) {
+  const { url, loading } = useResolvedMedia(src)
+  if (loading || !url) {
+    return (
+      <div className="w-full h-64 flex items-center justify-center bg-white border border-[#D1D5DB] text-xs font-mono-code text-[#6B7280]">
+        Loading answer key scan...
+      </div>
+    )
+  }
+  return <img src={url} alt="Official Cambridge Answer Key" className="w-full border border-[#D1D5DB] bg-white" />
+}
 
 /** Semi-circular Band 0.0 -> 9.0 arc gauge (Eduva-inspired restrained monochrome + crimson) */
 function BandArcGauge({ band }: { band: number }) {
@@ -55,8 +68,9 @@ function BandArcGauge({ band }: { band: number }) {
 
 export function ResultsPage() {
   const { attemptId } = useParams<{ attemptId: string }>()
+  const { getTestById } = useBooks()
   const attempt = useMemo(() => (attemptId ? getAttemptById(attemptId) : undefined), [attemptId])
-  const test = useMemo(() => (attempt ? getTestById(attempt.testId) : undefined), [attempt])
+  const test = useMemo(() => (attempt ? getTestById(attempt.testId) : undefined), [attempt, getTestById])
 
   const [filter, setFilter] = useState<'all' | 'wrong' | 'correct'>('all')
   const [showKeyScan, setShowKeyScan] = useState(false)
@@ -263,12 +277,7 @@ export function ResultsPage() {
               {showKeyScan && test?.answerKeyPages && (
                 <div className="p-5 bg-[#F3F4F6] border-b border-[#E2E8F0] grid grid-cols-1 md:grid-cols-2 gap-4">
                   {test.answerKeyPages.map((src) => (
-                    <img
-                      key={src}
-                      src={src}
-                      alt="Official Cambridge Answer Key"
-                      className="w-full border border-[#D1D5DB] bg-white"
-                    />
+                    <KeyScanImage key={src} src={src} />
                   ))}
                 </div>
               )}

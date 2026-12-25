@@ -1,5 +1,28 @@
 import { useState } from 'react'
 import { ZoomIn, ZoomOut } from 'lucide-react'
+import { useResolvedMedia } from '../../hooks/useResolvedMedia'
+
+function ResolvedPageImage({ src, alt }: { src: string; alt: string }) {
+  const { url, loading, error } = useResolvedMedia(src)
+
+  if (loading) {
+    return (
+      <div className="w-full aspect-[3/4] flex items-center justify-center bg-[#F9FAFB] text-xs font-mono-code text-[#6B7280]">
+        Loading page from Google Drive...
+      </div>
+    )
+  }
+
+  if (error || !url) {
+    return (
+      <div className="w-full p-8 text-center text-xs text-[#B91C1C] bg-[#FEF2F2]">
+        {error || 'Image unavailable'}
+      </div>
+    )
+  }
+
+  return <img src={url} alt={alt} className="w-full h-auto block select-none" loading="eager" />
+}
 
 interface PageViewerProps {
   pageImages: string[]
@@ -109,12 +132,7 @@ export function PageViewer({
                 style={{ width: `${zoom}%`, maxWidth: '1000px' }}
                 className="bg-white border border-[#D1D5DB] shadow-xs overflow-hidden transition-[width] duration-150"
               >
-                <img
-                  src={src}
-                  alt={`${title} — Page ${idx + 1}`}
-                  className="w-full h-auto block select-none"
-                  loading="eager"
-                />
+                <ResolvedPageImage src={src} alt={`${title} — Page ${idx + 1}`} />
               </div>
             ))}
           </div>
