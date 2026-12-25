@@ -1,13 +1,16 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ALL_BOOKS } from '../data/registry'
 import {
   clearDriveSession,
   discoverDriveBooks,
   getAccessToken,
+  getCachedDriveBooks,
   getSavedClientId,
+  getStoredAccessToken,
   pullDriveProgress,
   pushDriveProgress,
   requestDriveAccessToken,
+  saveCachedDriveBooks,
   saveClientId,
 } from '../services/googleDrive'
 import { importAttemptsJson, loadAttempts } from './attempts'
@@ -31,14 +34,20 @@ interface BooksContextValue {
 const BooksContext = createContext<BooksContextValue | null>(null)
 
 export function BooksProvider({ children }: { children: ReactNode }) {
-  const [driveBooks, setDriveBooks] = useState<IeltsBook[]>([])
-  const [driveStatus, setDriveStatus] = useState<DriveStatus>('disconnected')
+  const initialToken = getStoredAccessToken()
+  const [driveBooks, setDriveBooks] = useState<IeltsBook[]>(() =>
+    initialToken ? getCachedDriveBooks() : [],
+  )
+  const [driveStatus, setDriveStatus] = useState<DriveStatus>(() =>
+    initialToken ? 'connected' : 'disconnected',
+  )
   const [driveError, setDriveError] = useState<string | null>(null)
   const [clientId, setClientId] = useState<string>(() => getSavedClientId())
 
   const loadFromDrive = useCallback(async (token: string) => {
     const discovered = await discoverDriveBooks(token)
     setDriveBooks(discovered)
+    saveCachedDriveBooks(discovered)
 
     // Merge remote progress.json with local attempts
     const remoteAttempts = await pullDriveProgress(token)
@@ -54,6 +63,16 @@ export function BooksProvider({ children }: { children: ReactNode }) {
       importAttemptsJson(JSON.stringify(merged))
     }
   }, [])
+
+  // Auto-restore Google Drive session on page refresh without prompting again
+  useEffect(() => {
+    const token = getStoredAccessToken()
+    if (!token) return
+    void loadFromDrive(token).catch(() => {
+      setDriveBooks([])
+      setDriveStatus('disconnected')
+    })
+  }, [loadFromDrive])
 
   const connectDrive = useCallback(
     async (customClientId?: string) => {

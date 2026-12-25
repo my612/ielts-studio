@@ -7,10 +7,17 @@ const PROGRESS_FILE_NAME = 'progress.json'
 const SCOPE = 'https://www.googleapis.com/auth/drive'
 
 const CLIENT_ID_STORAGE_KEY = 'ielts_studio_google_client_id'
+const SESSION_STORAGE_KEY = 'ielts_studio_google_session_v1'
+const BOOKS_CACHE_KEY = 'ielts_studio_drive_books_cache_v1'
 
 let activeAccessToken: string | null = null
 let activeRootFolderId: string | null = null
 const blobUrlCache = new Map<string, string>()
+
+interface StoredSession {
+  token: string
+  expiresAt: number
+}
 
 declare global {
   interface Window {
@@ -20,7 +27,7 @@ declare global {
           initTokenClient: (config: {
             client_id: string
             scope: string
-            callback: (response: { access_token?: string; error?: string }) => void
+            callback: (response: { access_token?: string; expires_in?: number; error?: string }) => void
           }) => { requestAccessToken: (opts?: { prompt?: string }) => void }
         }
       }
@@ -37,13 +44,51 @@ export function saveClientId(clientId: string): void {
   localStorage.setItem(CLIENT_ID_STORAGE_KEY, clientId.trim())
 }
 
+export function getStoredAccessToken(): string | null {
+  if (activeAccessToken) return activeAccessToken
+  try {
+    const raw = localStorage.getItem(SESSION_STORAGE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as StoredSession
+    if (parsed.token && parsed.expiresAt > Date.now() + 60_000) {
+      activeAccessToken = parsed.token
+      return parsed.token
+    }
+    localStorage.removeItem(SESSION_STORAGE_KEY)
+  } catch {
+    localStorage.removeItem(SESSION_STORAGE_KEY)
+  }
+  return null
+}
+
+export function getCachedDriveBooks(): IeltsBook[] {
+  try {
+    const raw = localStorage.getItem(BOOKS_CACHE_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? (parsed as IeltsBook[]) : []
+  } catch {
+    return []
+  }
+}
+
+export function saveCachedDriveBooks(books: IeltsBook[]): void {
+  try {
+    localStorage.setItem(BOOKS_CACHE_KEY, JSON.stringify(books))
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 export function getAccessToken(): string | null {
-  return activeAccessToken
+  return getStoredAccessToken()
 }
 
 export function clearDriveSession(): void {
   activeAccessToken = null
   activeRootFolderId = null
+  localStorage.removeItem(SESSION_STORAGE_KEY)
+  localStorage.removeItem(BOOKS_CACHE_KEY)
   for (const url of blobUrlCache.values()) {
     URL.revokeObjectURL(url)
   }
@@ -88,6 +133,12 @@ export async function requestDriveAccessToken(clientId: string): Promise<string>
           return
         }
         activeAccessToken = resp.access_token
+        const expiresInSec = Number(resp.expires_in ?? 3500)
+        const session: StoredSession = {
+          token: resp.access_token,
+          expiresAt: Date.now() + expiresInSec * 1000,
+        }
+        localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session))
         resolve(resp.access_token)
       },
     })
@@ -99,6 +150,10 @@ async function driveJson<T>(url: string, token: string): Promise<T> {
   const res = await fetch(url, {
     headers: { Authorization: `Bearer ${token}` },
   })
+  if (res.status === 401) {
+    clearDriveSession()
+    throw new Error('Google session expired. Click Sign in with Google to reconnect.')
+  }
   if (!res.ok) {
     throw new Error(`Google Drive API error (${res.status})`)
   }
@@ -265,7 +320,7 @@ export async function resolveMediaUrl(src: string): Promise<string> {
   const cached = blobUrlCache.get(src)
   if (cached) return cached
 
-  const token = activeAccessToken
+  const token = getStoredAccessToken()
   if (!token) {
     throw new Error('Google Drive session expired. Please reconnect.')
   }
@@ -273,6 +328,10 @@ export async function resolveMediaUrl(src: string): Promise<string> {
   const res = await fetch(`${DRIVE_API}/files/${fileId}?alt=media`, {
     headers: { Authorization: `Bearer ${token}` },
   })
+  if (res.status === 401) {
+    clearDriveSession()
+    throw new Error('Google Drive session expired. Please sign in again.')
+  }
   if (!res.ok) {
     throw new Error(`Failed to fetch Drive file (${res.status})`)
   }
