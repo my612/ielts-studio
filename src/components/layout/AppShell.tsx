@@ -10,8 +10,16 @@ interface AppShellProps {
 
 export function AppShell({ children }: AppShellProps) {
   const { pathname } = useLocation()
-  const { books, driveStatus, driveBookCount } = useBooks()
+  const { books, driveStatus, driveBookCount, clientId, connectDrive } = useBooks()
   const [showDriveModal, setShowDriveModal] = useState(false)
+
+  const handleDriveClick = () => {
+    if (driveStatus !== 'connected' && clientId) {
+      void connectDrive(clientId)
+      return
+    }
+    setShowDriveModal(true)
+  }
 
   const navItems = [
     { to: '/', label: 'Exam Library', icon: BookOpen },
@@ -91,24 +99,27 @@ export function AppShell({ children }: AppShellProps) {
         <div className="p-3 border-t border-[#E2E8F0]">
           <button
             type="button"
-            onClick={() => setShowDriveModal(true)}
-            className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[4px] border text-xs font-semibold transition-colors cursor-pointer ${
+            onClick={handleDriveClick}
+            disabled={driveStatus === 'connecting'}
+            className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[4px] border text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 ${
               driveStatus === 'connected'
                 ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#15803D] hover:bg-[#DCFCE7]'
-                : 'bg-[#F8FAFC] border-[#D1D5DB] text-[#111827] hover:bg-[#F1F5F9]'
+                : 'bg-[#111827] border-[#111827] text-white hover:bg-[#C8102E] hover:border-[#C8102E]'
             }`}
           >
             <span className="flex items-center gap-2 truncate">
               <Cloud className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">
-                {driveStatus === 'connected'
-                  ? `Drive (${driveBookCount} book${driveBookCount === 1 ? '' : 's'})`
-                  : 'Connect Google Drive'}
+                {driveStatus === 'connecting'
+                  ? 'Signing in...'
+                  : driveStatus === 'connected'
+                    ? `Drive (${driveBookCount} book${driveBookCount === 1 ? '' : 's'})`
+                    : 'Sign in with Google'}
               </span>
             </span>
             <span
               className={`h-2 w-2 rounded-full shrink-0 ${
-                driveStatus === 'connected' ? 'bg-[#16A34A]' : 'bg-[#9CA3AF]'
+                driveStatus === 'connected' ? 'bg-[#16A34A]' : 'bg-white/60'
               }`}
             />
           </button>
@@ -127,9 +138,9 @@ export function AppShell({ children }: AppShellProps) {
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={() => setShowDriveModal(true)}
+              onClick={handleDriveClick}
               className="p-1.5 rounded-[4px] border border-[#D1D5DB] text-[#374151]"
-              title="Google Drive"
+              title="Sign in with Google Drive"
             >
               <Cloud className="h-4 w-4" />
             </button>
