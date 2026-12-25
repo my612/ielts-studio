@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Headphones, Lock, Pause, Play, RotateCcw, Unlock, Volume2 } from 'lucide-react'
 import { useResolvedMedia } from '../../hooks/useResolvedMedia'
+import { resolveMediaUrl } from '../../services/googleDrive'
 import { formatDuration } from '../../utils/grading'
 
 interface AudioPlaylistPlayerProps {
@@ -15,6 +16,7 @@ export function AudioPlaylistPlayer({
   darkMode,
 }: AudioPlaylistPlayerProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null)
+  const autoPlayNextRef = useRef(false)
   const [trackIndex, setTrackIndex] = useState(0)
   const [isPlaying, setIsPlaying] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
@@ -22,25 +24,61 @@ export function AudioPlaylistPlayer({
   const [playbackRate, setPlaybackRate] = useState(1)
   const [examLock, setExamLock] = useState(false)
 
+  // Reset when switching parts
   useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.pause()
+    }
+    autoPlayNextRef.current = false
     setTrackIndex(0)
     setIsPlaying(false)
     setCurrentTime(0)
     setDuration(0)
   }, [tracks])
 
+  const rawSrc = tracks[trackIndex]
+  const { url: currentSrc, loading: loadingAudio } = useResolvedMedia(rawSrc)
+
+  // Preload the next track in the background so Track 1 -> Track 2 transition is instant
+  useEffect(() => {
+    const nextTrack = tracks[trackIndex + 1]
+    if (nextTrack && nextTrack.startsWith('gdrive://')) {
+      void resolveMediaUrl(nextTrack).catch(() => {})
+    }
+  }, [tracks, trackIndex])
+
+  // Force clean reload and handle deferred autoplay whenever the resolved track URL changes
+  useEffect(() => {
+    const el = audioRef.current
+    if (!el) return
+    el.pause()
+    setCurrentTime(0)
+    setDuration(0)
+    if (!currentSrc) {
+      setIsPlaying(false)
+      return
+    }
+    el.load()
+    el.playbackRate = playbackRate
+    if (autoPlayNextRef.current) {
+      autoPlayNextRef.current = false
+      el.play()
+        .then(() => setIsPlaying(true))
+        .catch(() => setIsPlaying(false))
+    } else {
+      setIsPlaying(false)
+    }
+  }, [currentSrc])
+
   useEffect(() => {
     if (audioRef.current) {
       audioRef.current.playbackRate = playbackRate
     }
-  }, [playbackRate, trackIndex])
-
-  const rawSrc = tracks[trackIndex]
-  const { url: currentSrc, loading: loadingAudio } = useResolvedMedia(rawSrc)
+  }, [playbackRate])
 
   const togglePlay = () => {
     const el = audioRef.current
-    if (!el || !currentSrc) return
+    if (!el || !currentSrc || loadingAudio) return
     if (isPlaying) {
       el.pause()
       setIsPlaying(false)
@@ -49,12 +87,22 @@ export function AudioPlaylistPlayer({
     }
   }
 
+  const handleSelectTrack = (idx: number) => {
+    if (idx === trackIndex) return
+    if (audioRef.current) {
+      audioRef.current.pause()
+    }
+    autoPlayNextRef.current = false
+    setIsPlaying(false)
+    setCurrentTime(0)
+    setDuration(0)
+    setTrackIndex(idx)
+  }
+
   const handleEnded = () => {
     if (trackIndex < tracks.length - 1) {
+      autoPlayNextRef.current = true
       setTrackIndex((i) => i + 1)
-      setTimeout(() => {
-        audioRef.current?.play().then(() => setIsPlaying(true)).catch(() => setIsPlaying(false))
-      }, 150)
     } else {
       setIsPlaying(false)
     }
@@ -101,8 +149,9 @@ export function AudioPlaylistPlayer({
       <button
         type="button"
         onClick={togglePlay}
-        className="h-8 w-8 rounded-[4px] bg-[#111827] hover:bg-[#C8102E] text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
-        title={isPlaying ? 'Pause audio' : 'Play audio'}
+        disabled={loadingAudio || !currentSrc}
+        className="h-8 w-8 rounded-[4px] bg-[#111827] hover:bg-[#C8102E] text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+        title={loadingAudio ? 'Loading track...' : isPlaying ? 'Pause audio' : 'Play audio'}
       >
         {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 ml-0.5" />}
       </button>
@@ -137,7 +186,7 @@ export function AudioPlaylistPlayer({
             )}
             {loadingAudio && (
               <span className="text-[10px] font-mono-code text-[#6B7280] ml-1">
-                Loading audio...
+                Loading track...
               </span>
             )}
             {!loadingAudio && isPlaying && (
@@ -158,7 +207,7 @@ export function AudioPlaylistPlayer({
           step={0.5}
           value={currentTime}
           onChange={handleSeek}
-          disabled={examLock}
+          disabled={examLock || loadingAudio}
           className="w-full h-1.5 accent-[#111827] cursor-pointer disabled:cursor-not-allowed"
         />
       </div>
@@ -169,10 +218,7 @@ export function AudioPlaylistPlayer({
             <button
               key={idx}
               type="button"
-              onClick={() => {
-                setTrackIndex(idx)
-                setIsPlaying(false)
-              }}
+              onClick={() => handleSelectTrack(idx)}
               className={`px-2 py-1 rounded-[3px] text-[11px] font-semibold border cursor-pointer ${
                 idx === trackIndex
                   ? 'bg-[#111827] text-white border-[#111827]'

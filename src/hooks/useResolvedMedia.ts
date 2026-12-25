@@ -26,6 +26,8 @@ export function useResolvedMedia(src: string | undefined): {
     }
 
     let cancelled = false
+    // Clear previous blob URL immediately so stale media never plays while the next file loads
+    setUrl(undefined)
     setLoading(true)
     setError(null)
 
