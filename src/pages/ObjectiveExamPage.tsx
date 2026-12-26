@@ -73,6 +73,16 @@ export function ObjectiveExamPage({ module }: ObjectiveExamPageProps) {
   const answerKey = isListening ? test.listening.answerKey : test.reading.answerKey
   const currentPart = parts[activePartIndex] ?? parts[0]
 
+  const multiGroups = useMemo(() => {
+    const map: Record<number, string> = {}
+    for (const k of answerKey) {
+      if (k.eitherOrderGroupId) {
+        map[k.questionNumber] = k.eitherOrderGroupId
+      }
+    }
+    return map
+  }, [answerKey])
+
   const partTabs = parts.map((p, idx) => ({
     index: idx,
     label: isListening ? `Part ${idx + 1}` : `Passage ${idx + 1}`,
@@ -187,6 +197,7 @@ export function ObjectiveExamPage({ module }: ObjectiveExamPageProps) {
             onToggleFlag={handleToggleFlag}
             darkMode={darkMode}
             activeQuestion={activeQuestion}
+            multiGroups={multiGroups}
           />
         </div>
       </div>
